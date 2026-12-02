@@ -508,6 +508,9 @@ pub static KIND_LIST: Lazy<BTreeMap<ConfigColumnKind, (&'static str, &'static st
                 ConfigColumnKind::UserSaved,
                 ("UserSaved", "Saved user name"),
             ),
+            // Alias of User. The README configuration example uses this name,
+            // and --only/--sort look every column up in this map.
+            (ConfigColumnKind::Username, ("Username", "User name")),
             (ConfigColumnKind::VmData, ("VmData", "Data size")),
             (ConfigColumnKind::VmExe, ("VmExe", "Text segments size")),
             (ConfigColumnKind::VmHwm, ("VmHwm", "Peak resident set size")),
@@ -987,3 +990,126 @@ style = "White"
 kind = "WriteBytes"
 style = "White"
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::{ConfigColumnKind, KIND_LIST};
+
+    /// Kinds `gen_column` builds. `Tree` is omitted from `KIND_LIST` on purpose:
+    /// `--only` special-cases it before the map lookup.
+    macro_rules! column_kinds {
+        ($($name:ident),* $(,)?) => {
+            fn each_column_kind() -> Vec<ConfigColumnKind> {
+                vec![$(ConfigColumnKind::$name),*]
+            }
+
+            /// Fails to compile when a new `ConfigColumnKind` is not listed above.
+            fn cover_every_variant(kind: ConfigColumnKind) {
+                match kind {
+                    $(ConfigColumnKind::$name => {},)*
+                }
+            }
+        };
+    }
+
+    column_kinds!(
+        Ccgroup,
+        Cgroup,
+        Command,
+        ContextSw,
+        VoluntaryContextSw,
+        InvoluntaryContextSw,
+        CpuTime,
+        Docker,
+        Eip,
+        ElapsedTime,
+        Empty,
+        Env,
+        Esp,
+        FileName,
+        Gid,
+        GidFs,
+        GidReal,
+        GidSaved,
+        Group,
+        GroupFs,
+        GroupReal,
+        GroupSaved,
+        MajFlt,
+        MinFlt,
+        MultiSlot,
+        Nice,
+        Pgid,
+        Pid,
+        Policy,
+        Ppid,
+        Priority,
+        Processor,
+        ReadBytes,
+        RtPriority,
+        SecContext,
+        Separator,
+        Session,
+        ShdPnd,
+        Slot,
+        SigBlk,
+        SigCgt,
+        SigIgn,
+        SigPnd,
+        Ssb,
+        StartTime,
+        State,
+        TcpPort,
+        Threads,
+        Tree,
+        TreeSlot,
+        Tty,
+        UdpPort,
+        Uid,
+        UidFs,
+        UidLogin,
+        UidReal,
+        UidSaved,
+        UsageCpu,
+        UsageMem,
+        User,
+        UserFs,
+        UserLogin,
+        UserReal,
+        UserSaved,
+        Username,
+        VmData,
+        VmExe,
+        VmHwm,
+        VmLib,
+        VmLock,
+        VmPeak,
+        VmPin,
+        VmPte,
+        VmRss,
+        VmSize,
+        VmStack,
+        VmSwap,
+        Wchan,
+        WorkDir,
+        WriteBytes,
+    );
+
+    /// `--only` and `--sorta`/`--sortd` index `KIND_LIST` for every column.
+    /// A missing entry panics with "no entry found for key".
+    #[test]
+    fn every_gen_column_kind_except_tree_is_registered() {
+        cover_every_variant(ConfigColumnKind::Username);
+        for kind in each_column_kind() {
+            if matches!(kind, ConfigColumnKind::Tree) {
+                continue;
+            }
+            let (name, desc) = KIND_LIST.get(&kind).copied().unwrap_or_else(|| {
+                panic!("{kind:?} is built by gen_column but missing from KIND_LIST")
+            });
+            assert!(!name.is_empty(), "{kind:?}");
+            assert!(!desc.is_empty(), "{kind:?}");
+        }
+        assert_eq!(KIND_LIST[&ConfigColumnKind::Username].0, "Username");
+    }
+}
