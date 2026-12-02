@@ -317,6 +317,9 @@ pub static KIND_LIST: Lazy<BTreeMap<ConfigColumnKind, (&'static str, &'static st
                 ConfigColumnKind::UserSaved,
                 ("UserSaved", "Saved user name"),
             ),
+            // Alias of User. The README configuration example uses this name,
+            // and --only/--sort look every column up in this map.
+            (ConfigColumnKind::Username, ("Username", "User name")),
             (ConfigColumnKind::VmRss, ("VmRss", "Resident set size")),
             (ConfigColumnKind::VmSize, ("VmSize", "Physical page size")),
             (
@@ -664,3 +667,21 @@ style = "ByUnit"
 kind = "WriteBytes"
 style = "White"
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::{ConfigColumnKind, KIND_LIST};
+
+    /// `kind = "Username"` is the column in the README configuration example.
+    /// `--only` and `--sorta`/`--sortd` index `KIND_LIST` for every column, so a
+    /// missing entry panics instead of matching the kind.
+    #[test]
+    fn username_kind_is_registered() {
+        let (name, desc) = KIND_LIST
+            .get(&ConfigColumnKind::Username)
+            .copied()
+            .expect("Username must be registered in KIND_LIST");
+        assert_eq!(name, "Username");
+        assert!(!desc.is_empty());
+    }
+}
