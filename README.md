@@ -112,6 +112,12 @@ scoop install procs
 sudo dnf install procs
 ```
 
+### openSUSE
+
+```
+sudo zypper install procs
+```
+
 ### Windows
 
 ```
