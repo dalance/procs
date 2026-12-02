@@ -230,6 +230,10 @@ pub static KIND_LIST: Lazy<BTreeMap<ConfigColumnKind, (&'static str, &'static st
     Lazy::new(|| {
         [
             (
+                ConfigColumnKind::Arch,
+                ("Arch", "Architecture of the process image"),
+            ),
+            (
                 ConfigColumnKind::Command,
                 ("Command", "Command with all arguments"),
             ),
@@ -672,16 +676,92 @@ style = "White"
 mod tests {
     use super::{ConfigColumnKind, KIND_LIST};
 
-    /// `kind = "Username"` is the column in the README configuration example.
-    /// `--only` and `--sorta`/`--sortd` index `KIND_LIST` for every column, so a
-    /// missing entry panics instead of matching the kind.
+    /// Kinds `gen_column` builds. `Tree` is omitted from `KIND_LIST` on purpose:
+    /// `--only` special-cases it before the map lookup.
+    macro_rules! column_kinds {
+        ($($name:ident),* $(,)?) => {
+            fn each_column_kind() -> Vec<ConfigColumnKind> {
+                vec![$(ConfigColumnKind::$name),*]
+            }
+
+            /// Fails to compile when a new `ConfigColumnKind` is not listed above.
+            fn cover_every_variant(kind: ConfigColumnKind) {
+                match kind {
+                    $(ConfigColumnKind::$name => {},)*
+                }
+            }
+        };
+    }
+
+    column_kinds!(
+        Arch,
+        Command,
+        ContextSw,
+        CpuTime,
+        Docker,
+        ElapsedTime,
+        Empty,
+        Gid,
+        GidReal,
+        GidSaved,
+        Group,
+        GroupReal,
+        GroupSaved,
+        MajFlt,
+        MinFlt,
+        MultiSlot,
+        Nice,
+        Pgid,
+        Pid,
+        Policy,
+        Ppid,
+        Priority,
+        ReadBytes,
+        Separator,
+        Session,
+        Slot,
+        StartTime,
+        State,
+        TcpPort,
+        Threads,
+        Tree,
+        TreeSlot,
+        Tty,
+        UdpPort,
+        Uid,
+        UidReal,
+        UidSaved,
+        UsageCpu,
+        UsageMem,
+        User,
+        UserReal,
+        UserSaved,
+        Username,
+        VmRss,
+        VmSize,
+        VmTotal,
+        WriteBytes,
+    );
+
+    /// `--only` and `--sorta`/`--sortd` index `KIND_LIST` for every column.
+    /// A missing entry panics with "no entry found for key".
     #[test]
-    fn username_kind_is_registered() {
-        let (name, desc) = KIND_LIST
-            .get(&ConfigColumnKind::Username)
-            .copied()
-            .expect("Username must be registered in KIND_LIST");
-        assert_eq!(name, "Username");
-        assert!(!desc.is_empty());
+    fn every_gen_column_kind_except_tree_is_registered() {
+        cover_every_variant(ConfigColumnKind::Arch);
+        for kind in each_column_kind() {
+            if matches!(kind, ConfigColumnKind::Tree) {
+                continue;
+            }
+            let (name, desc) = KIND_LIST.get(&kind).copied().unwrap_or_else(|| {
+                panic!("{kind:?} is built by gen_column but missing from KIND_LIST")
+            });
+            assert!(!name.is_empty(), "{kind:?}");
+            assert!(!desc.is_empty(), "{kind:?}");
+        }
+        assert_eq!(KIND_LIST[&ConfigColumnKind::Username].0, "Username");
+        assert_eq!(
+            KIND_LIST[&ConfigColumnKind::Arch],
+            ("Arch", "Architecture of the process image")
+        );
     }
 }
