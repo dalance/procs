@@ -318,6 +318,15 @@ You can source it directly on some shells.
 source <(procs --gen-completion-out bash)
 ```
 
+In Fish, load completions for the current session with this command.
+
+```fish
+procs --gen-completion-out fish | source
+```
+
+To list options such as `--pager`, type `procs -` and press <kbd>Tab</kbd>.
+Positional arguments are process search keywords.
+
 ## Configuration
 
 ### Configuration path
