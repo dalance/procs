@@ -19,12 +19,13 @@ pub struct StartTime {
     fmt_contents: HashMap<i32, String>,
     raw_contents: HashMap<i32, DateTime<Local>>,
     width: usize,
+    datetime_format: String,
     #[cfg(any(target_os = "linux", target_os = "android"))]
     boot_time: DateTime<Local>,
 }
 
 impl StartTime {
-    pub fn new(header: Option<String>) -> Self {
+    pub fn new(header: Option<String>, datetime_format: String) -> Self {
         let header = header.unwrap_or_else(|| String::from("Start"));
         let unit = String::new();
         Self {
@@ -33,6 +34,7 @@ impl StartTime {
             width: 0,
             header,
             unit,
+            datetime_format,
             #[cfg(any(target_os = "linux", target_os = "android"))]
             boot_time: procfs::boot_time().unwrap_or_else(|_| Local.timestamp_opt(0, 0).unwrap()),
         }
@@ -46,7 +48,7 @@ impl Column for StartTime {
         let seconds_since_boot = starttime as f32 / *TICKS_PER_SECOND as f32;
         let raw_content = self.boot_time
             + Duration::try_milliseconds((seconds_since_boot * 1000.0) as i64).unwrap_or_default();
-        let fmt_content = format!("{}", raw_content.format("%Y/%m/%d %H:%M"));
+        let fmt_content = format!("{}", raw_content.format(&self.datetime_format));
 
         self.fmt_contents.insert(proc.pid, fmt_content);
         self.raw_contents.insert(proc.pid, raw_content);
@@ -62,7 +64,7 @@ impl Column for StartTime {
             .timestamp_opt(proc.curr_task.pbsd.pbi_start_tvsec as i64, 0)
             .unwrap();
         let raw_content = start_time;
-        let fmt_content = format!("{}", start_time.format("%Y/%m/%d %H:%M"));
+        let fmt_content = format!("{}", start_time.format(&self.datetime_format));
 
         self.fmt_contents.insert(proc.pid, fmt_content);
         self.raw_contents.insert(proc.pid, raw_content);
@@ -75,7 +77,7 @@ impl Column for StartTime {
 impl Column for StartTime {
     fn add(&mut self, proc: &ProcessInfo) {
         let raw_content = proc.start_time;
-        let fmt_content = format!("{}", proc.start_time.format("%Y/%m/%d %H:%M"));
+        let fmt_content = format!("{}", proc.start_time.format(&self.datetime_format));
 
         self.fmt_contents.insert(proc.pid, fmt_content);
         self.raw_contents.insert(proc.pid, raw_content);
@@ -91,7 +93,7 @@ impl Column for StartTime {
             .timestamp_opt(proc.curr_proc.info.start.sec as i64, 0)
             .unwrap();
         let raw_content = start_time;
-        let fmt_content = format!("{}", start_time.format("%Y/%m/%d %H:%M"));
+        let fmt_content = format!("{}", start_time.format(&self.datetime_format));
 
         self.fmt_contents.insert(proc.pid, fmt_content);
         self.raw_contents.insert(proc.pid, raw_content);

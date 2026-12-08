@@ -55,6 +55,10 @@ fn default_separator() -> String {
     String::from("│")
 }
 
+fn default_datetime_format() -> String {
+    String::from("%Y/%m/%d %H:%M")
+}
+
 fn default_ascending() -> String {
     String::from("▲")
 }
@@ -559,6 +563,8 @@ pub struct ConfigDisplay {
     pub theme: ConfigTheme,
     #[serde(default = "default_true")]
     pub show_kthreads: bool,
+    #[serde(default = "default_datetime_format")]
+    pub datetime_format: String,
 }
 
 impl Default for ConfigDisplay {
@@ -589,6 +595,7 @@ impl Default for ConfigDisplay {
             abbr_sid: true,
             theme: ConfigTheme::Auto,
             show_kthreads: true,
+            datetime_format: String::from("%Y/%m/%d %H:%M"),
         }
     }
 }

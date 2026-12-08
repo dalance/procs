@@ -181,6 +181,7 @@ pub fn gen_column(
     separator: &str,
     abbr_sid: bool,
     tree_symbols: &[String; 5],
+    datetime_format: &str,
     procfs: Option<PathBuf>,
 ) -> Box<dyn Column> {
     match kind {
@@ -214,7 +215,7 @@ pub fn gen_column(
         ConfigColumnKind::SigBlk => Box::new(SigBlk::new(header)),
         ConfigColumnKind::SigCgt => Box::new(SigCgt::new(header)),
         ConfigColumnKind::SigIgn => Box::new(SigIgn::new(header)),
-        ConfigColumnKind::StartTime => Box::new(StartTime::new(header)),
+        ConfigColumnKind::StartTime => Box::new(StartTime::new(header, datetime_format.to_string())),
         ConfigColumnKind::State => Box::new(State::new(header)),
         ConfigColumnKind::Threads => Box::new(Threads::new(header)),
         ConfigColumnKind::Tree => Box::new(Tree::new(tree_symbols)),
