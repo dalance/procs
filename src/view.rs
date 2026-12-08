@@ -137,6 +137,7 @@ impl View {
                     &config.display.separator,
                     config.display.abbr_sid,
                     &config.display.tree_symbols,
+                    &config.display.datetime_format,
                     opt.procfs.clone(),
                 );
                 if column.available() {
