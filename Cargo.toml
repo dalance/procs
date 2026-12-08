@@ -93,6 +93,7 @@ target = "x86_64-unknown-linux-musl"
 
 [package.metadata.rpm.targets]
 procs = { path = "/usr/bin/procs" }
+"man/procs.1" = { path = "/usr/share/man/man1/procs.1" }
 
 [profile.release]
 lto = true
