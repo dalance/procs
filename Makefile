@@ -22,11 +22,15 @@ clean:
 
 release_lnx:
 	cargo build --locked --release --target=x86_64-unknown-linux-musl
-	zip -j ${BIN_NAME}-v${VERSION}-x86_64-linux.zip target/x86_64-unknown-linux-musl/release/${BIN_NAME}
+	mkdir -p man
+	target/x86_64-unknown-linux-musl/release/procs --gen-man-page > man/procs.1
+	zip -j ${BIN_NAME}-v${VERSION}-x86_64-linux.zip target/x86_64-unknown-linux-musl/release/${BIN_NAME} man/procs.1
 
 release_lnx_aarch64:
 	cargo build --locked --release --target=aarch64-unknown-linux-musl
-	zip -j ${BIN_NAME}-v${VERSION}-aarch64-linux.zip target/aarch64-unknown-linux-musl/release/${BIN_NAME}
+	mkdir -p man
+	target/aarch64-unknown-linux-musl/release/procs --gen-man-page > man/procs.1
+	zip -j ${BIN_NAME}-v${VERSION}-aarch64-linux.zip target/aarch64-unknown-linux-musl/release/${BIN_NAME} man/procs.1
 
 release_win:
 	cargo build --locked --release --target=x86_64-pc-windows-msvc
@@ -45,6 +49,7 @@ release_mac:
 	zip -j ${BIN_NAME}-v${VERSION}-aarch64-mac.zip target/aarch64-apple-darwin/release/${BIN_NAME}
 
 release_rpm:
-	mkdir -p target
+	mkdir -p target man
+	if [ -x target/x86_64-unknown-linux-musl/release/procs ]; then target/x86_64-unknown-linux-musl/release/procs --gen-man-page > man/procs.1; else cargo run --locked --release --target x86_64-unknown-linux-musl -- --gen-man-page > man/procs.1; fi
 	cargo rpm build
 	cp target/x86_64-unknown-linux-musl/release/rpmbuild/RPMS/x86_64/* ./
