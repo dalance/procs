@@ -25,7 +25,7 @@ use once_cell::sync::Lazy;
 use std::cmp;
 use std::collections::HashMap;
 use std::fs;
-use std::io::{Read, stdout};
+use std::io::{IsTerminal, Read, stdin, stdout};
 use std::path::PathBuf;
 use std::time::Instant;
 use unicode_width::UnicodeWidthStr;
@@ -205,6 +205,13 @@ fn run_list() {
 }
 
 fn run_watch(opt: &mut Opt, config: &Config, interval: u64) -> Result<(), Error> {
+    if !stdout().is_terminal() {
+        anyhow::bail!("--watch requires a terminal, but stdout is not a TTY");
+    }
+    if !stdin().is_terminal() {
+        anyhow::bail!("--watch requires a terminal, but stdin is not a TTY");
+    }
+
     Watcher::start(opt, config, interval)
 }
 
