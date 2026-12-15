@@ -1,4 +1,5 @@
 use crate::process::ProcessInfo;
+use crate::util::sanitize_control_chars;
 use crate::{column_default, Column};
 use std::cmp;
 use std::collections::HashMap;
@@ -44,6 +45,7 @@ impl Column for WorkDir {
         } else {
             String::from("")
         };
+        let fmt_content = sanitize_control_chars(&fmt_content);
         let raw_content = fmt_content.clone();
 
         self.fmt_contents.insert(proc.pid, fmt_content);
@@ -57,6 +59,7 @@ impl Column for WorkDir {
 impl Column for WorkDir {
     fn add(&mut self, proc: &ProcessInfo) {
         let fmt_content = work_dir_of(proc.pid).unwrap_or_default();
+        let fmt_content = sanitize_control_chars(&fmt_content);
         let raw_content = fmt_content.clone();
 
         self.fmt_contents.insert(proc.pid, fmt_content);
@@ -178,3 +181,42 @@ fn read_work_dir(handle: HANDLE) -> Option<String> {
 /// allocation. Real working directories are capped well below this.
 #[cfg(target_os = "windows")]
 const MAX_WORK_DIR_BYTES: usize = 64 * 1024;
+
+#[cfg(test)]
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod tests {
+    use super::*;
+    use crate::process::ProcessTask;
+    use procfs::process::Process;
+    use std::time::Duration;
+
+    #[test]
+    fn test_work_dir_sanitizes_control_chars() {
+        // Fake procfs: <root>/4242/cwd -> a path containing an escape sequence.
+        let root = std::env::temp_dir().join(format!("procs-workdir-test-{}", std::process::id()));
+        let dir = root.join("4242");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::os::unix::fs::symlink("/tmp/a\u{1b}b", dir.join("cwd")).unwrap();
+
+        let proc = ProcessInfo {
+            pid: 4242,
+            ppid: 0,
+            curr_proc: ProcessTask::Process {
+                stat: Process::myself().unwrap().stat().unwrap(),
+                proc: Process::myself().unwrap(),
+                owner: Process::myself().unwrap().uid().unwrap(),
+            },
+            prev_stat: Process::myself().unwrap().stat().unwrap(),
+            curr_io: None,
+            prev_io: None,
+            curr_status: None,
+            interval: Duration::new(0, 0),
+        };
+
+        let mut work_dir = WorkDir::new(None, Some(root.clone()));
+        work_dir.add(&proc);
+        let content = work_dir.fmt_contents.get(&4242).unwrap();
+        assert_eq!(content, "/tmp/a b");
+        std::fs::remove_dir_all(&root).ok();
+    }
+}

@@ -1,4 +1,5 @@
 use crate::process::ProcessInfo;
+use crate::util::sanitize_control_chars;
 use crate::{Column, column_default};
 use std::cmp;
 use std::collections::HashMap;
@@ -47,6 +48,7 @@ impl Column for Env {
                 ));
             }
         }
+        let fmt_content = sanitize_control_chars(&fmt_content);
         let raw_content = fmt_content.clone();
 
         self.fmt_contents.insert(proc.pid, fmt_content);
@@ -63,6 +65,7 @@ impl Column for Env {
         for env in &proc.curr_proc.env {
             fmt_content.push_str(&format!("{} ", env.replace('\"', "\\\"")));
         }
+        let fmt_content = sanitize_control_chars(&fmt_content);
         let raw_content = fmt_content.clone();
 
         self.fmt_contents.insert(proc.pid, fmt_content);
@@ -76,6 +79,7 @@ impl Column for Env {
 impl Column for Env {
     fn add(&mut self, proc: &ProcessInfo) {
         let fmt_content = env_of(proc.pid).unwrap_or_default();
+        let fmt_content = sanitize_control_chars(&fmt_content);
         let raw_content = fmt_content.clone();
 
         self.fmt_contents.insert(proc.pid, fmt_content);
@@ -226,4 +230,47 @@ fn format_env_block(block: &[u16]) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod tests {
+    use super::*;
+    use crate::process::ProcessTask;
+    use procfs::process::Process;
+    use std::time::Duration;
+
+    #[test]
+    fn test_env_sanitizes_control_chars() {
+        // Fake procfs: <root>/4242/environ with an escape sequence in a value.
+        let root = std::env::temp_dir().join(format!("procs-env-test-{}", std::process::id()));
+        let dir = root.join("4242");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("environ"), b"KEY=val\x1b[2J\0OTHER=x\0").unwrap();
+
+        let proc = ProcessInfo {
+            pid: 4242,
+            ppid: 0,
+            curr_proc: ProcessTask::Process {
+                stat: Process::myself().unwrap().stat().unwrap(),
+                proc: Process::myself().unwrap(),
+                owner: Process::myself().unwrap().uid().unwrap(),
+            },
+            prev_stat: Process::myself().unwrap().stat().unwrap(),
+            curr_io: None,
+            prev_io: None,
+            curr_status: None,
+            interval: Duration::new(0, 0),
+        };
+
+        let mut env = Env::new(None, Some(root.clone()));
+        env.add(&proc);
+        let content = env.fmt_contents.get(&4242).unwrap();
+        assert!(content.contains("KEY="), "unexpected content: {content:?}");
+        assert!(
+            !content.chars().any(char::is_control),
+            "control characters leaked into Env column: {content:?}"
+        );
+        std::fs::remove_dir_all(&root).ok();
+    }
 }
