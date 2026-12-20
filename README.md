@@ -50,7 +50,7 @@ Download from [release page](https://github.com/dalance/procs/releases/latest), 
 
 ### Nixpkgs
 
-You can install from [Nixpkgs](https://github.com/NixOS/nixpkgs/blob/master/pkgs/tools/admin/procs/default.nix).
+You can install from [Nixpkgs](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/pr/procs/package.nix).
 
 ```
 nix-env --install procs
