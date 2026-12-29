@@ -92,7 +92,7 @@ impl Column for TcpPort {
             let content = content.replace(['[', ']'], "");
             let content = content.split(',');
             for c in content {
-                if c == keyword {
+                if c.trim() == keyword {
                     return true;
                 }
             }
@@ -140,7 +140,7 @@ impl Column for TcpPort {
             let content = content.replace(['[', ']'], "");
             let content = content.split(',');
             for c in content {
-                if c == keyword {
+                if c.trim() == keyword {
                     return true;
                 }
             }
@@ -186,7 +186,7 @@ impl Column for TcpPort {
             let content = content.replace(['[', ']'], "");
             let content = content.split(',');
             for c in content {
-                if c == keyword {
+                if c.trim() == keyword {
                     return true;
                 }
             }
@@ -337,5 +337,31 @@ mod tests {
             });
 
         found.is_some()
+    }
+}
+
+#[cfg(all(
+    test,
+    any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "windows"
+    )
+))]
+mod find_exact_tests {
+    use super::TcpPort;
+    use crate::column::Column;
+
+    #[test]
+    fn test_tcp_port_find_exact_matches_non_first_ports() {
+        let mut col = TcpPort::new(None);
+        col.fmt_contents.insert(42, "[80, 443, 8080]".to_string());
+        assert!(col.find_exact(42, "80", false));
+        assert!(col.find_exact(42, "443", false));
+        assert!(col.find_exact(42, "8080", false));
+        assert!(!col.find_exact(42, "44", false));
+        assert!(!col.find_exact(42, " 443", false));
+        assert!(!col.find_exact(99, "80", false));
     }
 }
