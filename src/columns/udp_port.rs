@@ -74,7 +74,7 @@ impl Column for UdpPort {
             let content = content.replace(['[', ']'], "");
             let content = content.split(',');
             for c in content {
-                if c == keyword {
+                if c.trim() == keyword {
                     return true;
                 }
             }
@@ -122,7 +122,7 @@ impl Column for UdpPort {
             let content = content.replace(['[', ']'], "");
             let content = content.split(',');
             for c in content {
-                if c == keyword {
+                if c.trim() == keyword {
                     return true;
                 }
             }
@@ -143,4 +143,25 @@ impl Column for UdpPort {
     crate::column_default_update_width!();
     crate::column_default_get_width!();
     crate::column_default_is_numeric!(false);
+}
+
+#[cfg(all(
+    test,
+    any(target_os = "linux", target_os = "android", target_os = "macos")
+))]
+mod find_exact_tests {
+    use super::UdpPort;
+    use crate::column::Column;
+
+    #[test]
+    fn test_udp_port_find_exact_matches_non_first_ports() {
+        let mut col = UdpPort::new(None);
+        col.fmt_contents.insert(42, "[53, 68, 123]".to_string());
+        assert!(col.find_exact(42, "53", false));
+        assert!(col.find_exact(42, "68", false));
+        assert!(col.find_exact(42, "123", false));
+        assert!(!col.find_exact(42, "6", false));
+        assert!(!col.find_exact(42, " 68", false));
+        assert!(!col.find_exact(99, "53", false));
+    }
 }
