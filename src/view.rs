@@ -9,7 +9,7 @@ use crate::style::{apply_color, apply_style, color_to_column_style};
 use crate::term_info::TermInfo;
 use crate::util::{
     KeywordClass, ansi_trim_end, classify, find_column_kind, find_exact, find_partial,
-    has_regex_syntax, truncate,
+    has_regex_syntax, lookup_column_kind, truncate,
 };
 use anyhow::{Error, bail};
 #[cfg(not(target_os = "windows"))]
@@ -33,7 +33,7 @@ pub struct View {
 }
 
 impl View {
-    pub fn new(opt: &mut Opt, config: &Config, clear_by_line: bool) -> Result<Self, Error> {
+    pub fn new(opt: &mut Opt, config: &Config, watch_sort: Option<usize>) -> Result<Self, Error> {
         let mut slot_idx = 0;
         let mut columns = Vec::new();
         let mut only_kind_found = false;
@@ -50,12 +50,24 @@ impl View {
             header: None,
         };
 
-        // Adding the sort column to inserts if not already present
-        match (&opt.sorta, &opt.sortd) {
-            (_, Some(col)) | (Some(col), _) if !opt.insert.contains(col) => {
-                opt.insert.push(col.clone());
-            }
-            _ => {}
+        // Only rollup columns use resolved kinds for automatic insertion. In
+        // particular, "pss" must not select an earlier PSSWP column.
+        let sort = opt.sorta.as_ref().or(opt.sortd.as_ref());
+        let rollup_sort = sort
+            .and_then(|name| lookup_column_kind(name))
+            .filter(ConfigColumnKind::is_rollup);
+        let rollup_present = rollup_sort.as_ref().is_some_and(|kind| {
+            config.columns.iter().any(|c| c.kind == *kind)
+                || opt
+                    .insert
+                    .iter()
+                    .any(|name| lookup_column_kind(name).as_ref() == Some(kind))
+        });
+        if let Some(col) = sort
+            && !opt.insert.contains(col)
+            && !rollup_present
+        {
+            opt.insert.push(col.clone());
         }
 
         // Add default TreeSlot if there is not TreeSlot in config
@@ -168,6 +180,16 @@ impl View {
             bail!("kind \"{}\" is not found in columns", only_kind);
         }
 
+        let mut sort_info = View::get_sort_info(opt, config, &columns, rollup_sort.as_ref());
+        if !opt.tree
+            && let Some(idx) = watch_sort
+        {
+            sort_info.idx = idx;
+        }
+        if sort_info.idx >= columns.len() {
+            bail!("sort column {} is out of range", sort_info.idx);
+        }
+
         let show_thread = if opt.thread {
             true
         } else if opt.tree {
@@ -182,7 +204,10 @@ impl View {
             config.display.show_kthreads,
             &opt.procfs,
         );
-        for c in columns.iter_mut() {
+        for (idx, c) in columns.iter_mut().enumerate() {
+            if c.kind.is_rollup() && !c.visible && idx != sort_info.idx && !Self::searched(c, opt) {
+                continue;
+            }
             for p in &proc {
                 c.column.add(p);
             }
@@ -201,12 +226,7 @@ impl View {
             }
         }
 
-        let term_info = TermInfo::new(clear_by_line, false)?;
-        let mut sort_info = View::get_sort_info(opt, config, &columns);
-
-        if opt.only.is_some() && opt.sorta.is_none() && opt.sortd.is_none() {
-            sort_info.idx = 0;
-        }
+        let term_info = TermInfo::new(opt.watch_mode, false)?;
 
         Ok(View {
             columns,
@@ -246,15 +266,7 @@ impl View {
             }
         }
 
-        let regex_mode = if opt.regex {
-            true
-        } else if opt.smart {
-            opt.keyword.len() == 1 && has_regex_syntax(&opt.keyword[0])
-        } else {
-            false
-        };
-
-        let regex = if regex_mode && !opt.keyword.is_empty() {
+        let regex = if Self::regex_mode(opt) && !opt.keyword.is_empty() {
             let pattern = &opt.keyword[0];
             let ignore_case = match config.search.case {
                 ConfigSearchCase::Smart => pattern == &pattern.to_ascii_lowercase(),
@@ -621,26 +633,31 @@ impl View {
         Ok(())
     }
 
-    fn get_sort_info(opt: &Opt, config: &Config, cols: &[ColumnInfo]) -> SortInfo {
+    fn get_sort_info(
+        opt: &Opt,
+        config: &Config,
+        cols: &[ColumnInfo],
+        rollup_sort: Option<&ConfigColumnKind>,
+    ) -> SortInfo {
         let (mut sort_idx, sort_order) = match (&opt.sorta, &opt.sortd) {
             (Some(sort), _) | (_, Some(sort)) => {
                 let mut idx = config.sort.column;
                 let mut order = config.sort.order.clone();
-                let mut partial = false;
+                let sort = sort.to_lowercase();
                 for (i, c) in cols.iter().enumerate() {
-                    let (kind, _) = KIND_LIST[&c.kind];
-                    let exact = kind.eq_ignore_ascii_case(sort);
-                    if exact || (!partial && kind.to_lowercase().contains(&sort.to_lowercase())) {
+                    let (name, _) = KIND_LIST[&c.kind];
+                    let matches = match rollup_sort {
+                        Some(kind) => c.kind == *kind,
+                        None => !c.kind.is_rollup() && name.to_lowercase().contains(&sort),
+                    };
+                    if matches {
                         idx = i;
                         order = if opt.sorta.is_some() {
                             ConfigSortOrder::Ascending
                         } else {
                             ConfigSortOrder::Descending
                         };
-                        if exact {
-                            break;
-                        }
-                        partial = true;
+                        break;
                     }
                 }
                 (idx, order)
@@ -655,10 +672,33 @@ impl View {
                 .unwrap();
         }
 
+        // Preserve --only's first-column ordering unless that would
+        // discard an active rollup sort or force an unrelated rollup read.
+        if opt.only.is_some()
+            && (sort_idx >= cols.len()
+                || (!cols[sort_idx].kind.is_rollup() && !cols[0].kind.is_rollup()))
+        {
+            sort_idx = 0;
+        }
+
         SortInfo {
             idx: sort_idx,
             order: sort_order,
         }
+    }
+
+    fn regex_mode(opt: &Opt) -> bool {
+        opt.regex || (opt.smart && opt.keyword.len() == 1 && has_regex_syntax(&opt.keyword[0]))
+    }
+
+    fn searched(c: &ColumnInfo, opt: &Opt) -> bool {
+        if Self::regex_mode(opt) {
+            return !opt.keyword.is_empty() && (c.numeric_search || c.nonnumeric_search);
+        }
+        opt.keyword.iter().any(|k| match classify(k) {
+            KeywordClass::Numeric => c.numeric_search,
+            KeywordClass::NonNumeric => c.nonnumeric_search,
+        })
     }
 
     fn search<T: AsRef<str>>(

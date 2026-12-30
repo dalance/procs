@@ -204,14 +204,14 @@ pub enum ConfigColumnKind {
     Pid,
     Policy,
     Ppid,
+    Priority,
+    Processor,
     #[cfg(target_os = "linux")]
     #[serde(alias = "PSS")]
     Pss,
     #[cfg(target_os = "linux")]
     #[serde(alias = "PSSWP")]
     Psswp,
-    Priority,
-    Processor,
     ReadBytes,
     RtPriority,
     SecContext,
