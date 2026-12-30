@@ -213,7 +213,7 @@ fn run_default(opt: &mut Opt, config: &Config) -> Result<(), Error> {
 
     let theme = get_theme(opt, config);
 
-    let mut view = View::new(opt, config, false)?;
+    let mut view = View::new(opt, config, None)?;
 
     if opt.debug {
         lap(&mut time, "Info: View::new");
@@ -339,6 +339,30 @@ mod tests {
         let mut opt = Opt::parse_from(args.iter());
         let ret = run_default(&mut opt, &config);
         assert!(ret.is_ok());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn hidden_rollups_are_not_populated_for_pid_only() {
+        let config: Config = toml::from_str(
+            r#"
+            [[columns]]
+            kind = "Pid"
+            [[columns]]
+            kind = "Pss"
+            numeric_search = true
+            [[columns]]
+            kind = "Psswp"
+            nonnumeric_search = true
+            "#,
+        )
+        .unwrap();
+        let mut opt = Opt::parse_from(["procs", "--interval", "1", "--only", "pid"]);
+        let view = View::new(&mut opt, &config, None).unwrap();
+        let pids = |i: usize| view.columns[i].column.sorted_pid(&view.sort_info.order);
+        assert!(!pids(0).is_empty());
+        assert!(pids(1).is_empty());
+        assert!(pids(2).is_empty());
     }
 
     #[test]

@@ -247,6 +247,8 @@ mod tests {
             curr_io: None,
             prev_io: None,
             curr_status: None,
+            #[cfg(target_os = "linux")]
+            rollup: Default::default(),
             interval: Duration::new(0, 0),
         };
 
@@ -265,6 +267,8 @@ mod tests {
             curr_io: None,
             prev_io: None,
             curr_status: None,
+            #[cfg(target_os = "linux")]
+            rollup: Default::default(),
             interval: Duration::new(0, 0),
         };
 
@@ -283,6 +287,8 @@ mod tests {
             curr_io: None,
             prev_io: None,
             curr_status: None,
+            #[cfg(target_os = "linux")]
+            rollup: Default::default(),
             interval: Duration::new(0, 0),
         };
 

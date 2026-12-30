@@ -31,6 +31,8 @@ pub mod policy;
 pub mod ppid;
 pub mod priority;
 pub mod processor;
+#[cfg(target_os = "linux")]
+pub mod pss;
 pub mod read_bytes;
 pub mod rt_priority;
 pub mod sec_context;
@@ -204,6 +206,12 @@ pub enum ConfigColumnKind {
     Ppid,
     Priority,
     Processor,
+    #[cfg(target_os = "linux")]
+    #[serde(alias = "PSS")]
+    Pss,
+    #[cfg(target_os = "linux")]
+    #[serde(alias = "PSSWP")]
+    Psswp,
     ReadBytes,
     RtPriority,
     SecContext,
@@ -301,6 +309,10 @@ pub fn gen_column(
         ConfigColumnKind::Pid => Box::new(Pid::new(header)),
         ConfigColumnKind::Policy => Box::new(Policy::new(header)),
         ConfigColumnKind::Ppid => Box::new(Ppid::new(header)),
+        #[cfg(target_os = "linux")]
+        ConfigColumnKind::Pss => Box::new(pss::Pss::new(header, false)),
+        #[cfg(target_os = "linux")]
+        ConfigColumnKind::Psswp => Box::new(pss::Pss::new(header, true)),
         ConfigColumnKind::Priority => Box::new(Priority::new(header)),
         ConfigColumnKind::Processor => Box::new(Processor::new(header)),
         ConfigColumnKind::ReadBytes => Box::new(ReadBytes::new(header)),
@@ -433,6 +445,13 @@ pub static KIND_LIST: Lazy<BTreeMap<ConfigColumnKind, (&'static str, &'static st
             (ConfigColumnKind::Pid, ("Pid", "Process ID")),
             (ConfigColumnKind::Policy, ("Policy", "Scheduling policy")),
             (ConfigColumnKind::Ppid, ("Ppid", "Parent process ID")),
+            #[cfg(target_os = "linux")]
+            (ConfigColumnKind::Pss, ("Pss", "Proportional set size")),
+            #[cfg(target_os = "linux")]
+            (
+                ConfigColumnKind::Psswp,
+                ("Psswp", "Proportional swap share"),
+            ),
             (ConfigColumnKind::Priority, ("Priority", "Priority")),
             (
                 ConfigColumnKind::Processor,

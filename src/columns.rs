@@ -6,3 +6,16 @@ include!("./columns/os_macos.rs");
 include!("./columns/os_windows.rs");
 #[cfg(target_os = "freebsd")]
 include!("./columns/os_freebsd.rs");
+
+impl ConfigColumnKind {
+    pub fn is_rollup(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            matches!(self, Self::Pss | Self::Psswp)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            false
+        }
+    }
+}

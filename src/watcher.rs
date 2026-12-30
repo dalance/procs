@@ -135,11 +135,10 @@ impl Watcher {
         let mut regex_buffer = String::new();
         let mut regex_error: Option<String> = None;
         'outer: loop {
-            let mut view = View::new(opt, config, true)?;
+            let mut view = View::new(opt, config, sort_idx)?;
 
             // Override sort_info by key
             if !opt.tree {
-                view.sort_info.idx = sort_idx.unwrap_or(view.sort_info.idx);
                 view.sort_info.order = sort_order.clone().unwrap_or(view.sort_info.order);
             }
 

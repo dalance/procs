@@ -252,6 +252,14 @@ pub fn ansi_trim_end(s: &str) -> String {
 }
 
 pub fn find_column_kind(pat: &str) -> Option<ConfigColumnKind> {
+    let kind = lookup_column_kind(pat);
+    if kind.is_none() {
+        eprintln!("Can't find column kind: {pat}");
+    }
+    kind
+}
+
+pub fn lookup_column_kind(pat: &str) -> Option<ConfigColumnKind> {
     // strict search at first
     for (k, (v, _)) in KIND_LIST.iter() {
         if v.to_lowercase().eq(&pat.to_lowercase()) {
@@ -264,7 +272,6 @@ pub fn find_column_kind(pat: &str) -> Option<ConfigColumnKind> {
             return Some(k.clone());
         }
     }
-    eprintln!("Can't find column kind: {pat}");
     None
 }
 
