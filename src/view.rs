@@ -204,7 +204,7 @@ impl View {
         let term_info = TermInfo::new(clear_by_line, false)?;
         let mut sort_info = View::get_sort_info(opt, config, &columns);
 
-        if opt.only.is_some() {
+        if opt.only.is_some() && opt.sorta.is_none() && opt.sortd.is_none() {
             sort_info.idx = 0;
         }
 
@@ -626,16 +626,21 @@ impl View {
             (Some(sort), _) | (_, Some(sort)) => {
                 let mut idx = config.sort.column;
                 let mut order = config.sort.order.clone();
+                let mut partial = false;
                 for (i, c) in cols.iter().enumerate() {
                     let (kind, _) = KIND_LIST[&c.kind];
-                    if kind.to_lowercase().contains(&sort.to_lowercase()) {
+                    let exact = kind.eq_ignore_ascii_case(sort);
+                    if exact || (!partial && kind.to_lowercase().contains(&sort.to_lowercase())) {
                         idx = i;
                         order = if opt.sorta.is_some() {
                             ConfigSortOrder::Ascending
                         } else {
                             ConfigSortOrder::Descending
                         };
-                        break;
+                        if exact {
+                            break;
+                        }
+                        partial = true;
                     }
                 }
                 (idx, order)

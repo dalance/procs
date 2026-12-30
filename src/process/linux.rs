@@ -77,7 +77,56 @@ pub struct ProcessInfo {
     pub curr_io: Option<Io>,
     pub prev_io: Option<Io>,
     pub curr_status: Option<Status>,
+    #[cfg(target_os = "linux")]
+    pub(crate) rollup: std::sync::OnceLock<Rollup>,
     pub interval: Duration,
+}
+
+#[cfg(target_os = "linux")]
+impl ProcessInfo {
+    pub fn rollup(&self) -> &Rollup {
+        self.rollup
+            .get_or_init(|| Rollup::read(&self.curr_proc).unwrap_or_default())
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct Rollup {
+    pub pss: Option<u64>,
+    pub swap_pss: Option<u64>,
+}
+
+#[cfg(target_os = "linux")]
+impl Rollup {
+    fn read(task: &ProcessTask) -> Option<Self> {
+        use std::io::Read;
+        let ProcessTask::Process { proc, .. } = task else {
+            return None;
+        };
+        let mut data = String::new();
+        proc.open_relative("smaps_rollup")
+            .ok()?
+            .read_to_string(&mut data)
+            .ok()?;
+        Some(Self::parse(&data))
+    }
+
+    fn parse(data: &str) -> Self {
+        let mut result = Self::default();
+        for line in data.lines() {
+            let mut fields = line.split_ascii_whitespace();
+            let value = match fields.next() {
+                Some("Pss:") => &mut result.pss,
+                Some("SwapPss:") => &mut result.swap_pss,
+                _ => continue,
+            };
+            if let (Some(n), Some("kB"), None) = (fields.next(), fields.next(), fields.next()) {
+                *value = n.parse::<u64>().ok().and_then(|n| n.checked_mul(1024));
+            }
+        }
+        result
+    }
 }
 
 pub fn collect_proc(
@@ -164,6 +213,8 @@ pub fn collect_proc(
             curr_io,
             prev_io,
             curr_status,
+            #[cfg(target_os = "linux")]
+            rollup: Default::default(),
             interval,
         };
 
@@ -182,6 +233,8 @@ pub fn collect_proc(
                     curr_io,
                     prev_io,
                     curr_status,
+                    #[cfg(target_os = "linux")]
+                    rollup: Default::default(),
                     interval,
                 };
                 ret.push(proc);
@@ -210,5 +263,33 @@ fn collect_task(iter: TasksIter, map: &mut HashMap<i32, (i32, Stat, Option<Statu
             let io = task.io().ok();
             map.insert(task.tid, (task.pid, stat, status, io));
         }
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pss_rollup_fields_are_independent() {
+        let sample = "Rss: 120 kB\nPss:  12 kB\nPss_Anon: 9 kB\nSwap: 4 kB\nSwapPss:\t0 kB\n";
+        assert_eq!(
+            Rollup::parse(sample),
+            Rollup {
+                pss: Some(12288),
+                swap_pss: Some(0)
+            }
+        );
+        assert_eq!(
+            Rollup::parse("SwapPss: 2 kB"),
+            Rollup {
+                pss: None,
+                swap_pss: Some(2048)
+            }
+        );
+        assert_eq!(
+            Rollup::parse("Pss: invalid kB\nSwapPss: 18446744073709551615 kB"),
+            Rollup::default()
+        );
     }
 }

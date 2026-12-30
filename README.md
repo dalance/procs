@@ -463,6 +463,8 @@ The first `[[columns]]` is shown at left side, and the last is shown at right si
 | Pid                  | pid                   | Process ID ( or Thread ID sorrunded by `[]` ) | o     | o     | o       | o       |
 | Policy               | policy                | Scheduling policy                             | o     | o     |         |         |
 | Ppid                 | ppid                  | Parent process ID                             | o     | o     | o       | o       |
+| Pss                  | pss                   | Proportional set size                         | o     |       |         |         |
+| Psswp                | -not supported-       | Proportional swap share                       | o     |       |         |         |
 | Priority             | pri                   | Priority                                      | o     | o     | o       | o       |
 | Processor            | psr                   | Currently assigned processor                  | o     |       |         | o       |
 | ReadBytes            | -not supported-       | Read bytes from storage                       | o     | o     | o       | o       |
@@ -515,6 +517,12 @@ The first `[[columns]]` is shown at left side, and the last is shown at right si
 | Wchan                | wchan                 | Process sleeping kernel function              | o     |       |         | o       |
 | WorkDir              | -not supported-       | Current working directory                     | o     |       | o       |         |
 | WriteByte            | -not supported-       | Write bytes to storage                        | o     | o     | o       | o       |
+
+On Linux, use `procs -i pss -i psswp --sortd pss` or configure `Pss` and
+`Psswp` with style `ByUnit`. PSS and PSSWP share one read of each process's
+`smaps_rollup` (fields `Pss` and `SwapPss`). Reading it can be expensive.
+Thread rows and unavailable fields are blank (JSON `null`). JSON reports
+available values in bytes, including zero.
 
 [^*]: Alias for VmRss on these platforms
 
